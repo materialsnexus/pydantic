@@ -457,9 +457,12 @@ class PydanticPlugin(Plugin):
                 return None
             field_annotation_expression, field_default_expression = field_definition_expression.items
             has_default = self._create_model_field_default_expression_has_default(field_default_expression)
+            alias, has_dynamic_alias = self._create_model_field_default_expression_alias_info(field_default_expression)
         else:
             field_annotation_expression = field_definition_expression
             has_default = False
+            alias = None
+            has_dynamic_alias = False
 
         field_type = self._analyze_create_model_field_annotation(dynamic_class_context, field_annotation_expression)
         if field_type is None:
@@ -467,10 +470,10 @@ class PydanticPlugin(Plugin):
 
         return PydanticModelField(
             name=field_name,
-            has_dynamic_alias=False,
+            has_dynamic_alias=has_dynamic_alias,
             has_default=has_default,
             strict=None,
-            alias=None,
+            alias=alias,
             is_frozen=False,
             line=field_definition_expression.line,
             column=field_definition_expression.column,
@@ -518,6 +521,27 @@ class PydanticPlugin(Plugin):
             return False
         # Has no default if the "default value" is Ellipsis (i.e., `field_name: Annotation = ...`)
         return not isinstance(default_expression, EllipsisExpr)
+
+    @staticmethod
+    def _create_model_field_default_expression_alias_info(default_expression: Expression) -> tuple[str | None, bool]:
+        """Return the static alias, or whether a dynamic alias is present, from a `Field()` default."""
+        if not (
+            isinstance(default_expression, CallExpr)
+            and isinstance(default_expression.callee, RefExpr)
+            and default_expression.callee.fullname == FIELD_FULLNAME
+        ):
+            return None, False
+
+        for preferred_alias_argument_name in ('validation_alias', 'alias'):
+            for field_argument_expression, field_argument_name in zip(
+                default_expression.args, default_expression.arg_names, strict=True
+            ):
+                if field_argument_name == preferred_alias_argument_name:
+                    if isinstance(field_argument_expression, StrExpr):
+                        return field_argument_expression.value, False
+                    return None, True
+
+        return None, False
 
 
 class PydanticPluginConfig:

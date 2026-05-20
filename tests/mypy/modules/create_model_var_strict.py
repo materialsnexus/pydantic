@@ -1,6 +1,6 @@
 from typing import Any
 
-from pydantic import create_model
+from pydantic import Field, create_model
 
 
 def get_fields() -> Any:
@@ -16,6 +16,21 @@ Model(y=1)
 
 model = Model(x=1)
 reveal_type(model.x)
+
+alias_field_definitions = {'x': (int, Field(..., alias='external_x'))}
+AliasModel = create_model('AliasModel', **alias_field_definitions)
+
+AliasModel(external_x=1)
+AliasModel(x=1)
+
+alias_model = AliasModel(external_x=1)
+reveal_type(alias_model.x)
+
+validation_alias_field_definitions = {'x': (int, Field(..., validation_alias='external_x'))}
+ValidationAliasModel = create_model('ValidationAliasModel', **validation_alias_field_definitions)
+
+ValidationAliasModel(external_x=1)
+ValidationAliasModel(x=1)
 
 stale_field_definitions: Any = {'stale_parameter': (int, ...)}
 stale_field_definitions = get_fields()

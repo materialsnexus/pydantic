@@ -1,6 +1,6 @@
 from typing import Any
 
-from pydantic import create_model
+from pydantic import Field, create_model
 
 
 def get_fields() -> Any:
@@ -20,6 +20,24 @@ Model(y=1)
 model = Model(x=1)
 reveal_type(model.x)
 # MYPY: note: Revealed type is "builtins.int"
+
+alias_field_definitions = {'x': (int, Field(..., alias='external_x'))}
+AliasModel = create_model('AliasModel', **alias_field_definitions)
+
+AliasModel(external_x=1)
+AliasModel(x=1)
+# MYPY: error: Unexpected keyword argument "x" for "AliasModel"  [call-arg]
+
+alias_model = AliasModel(external_x=1)
+reveal_type(alias_model.x)
+# MYPY: note: Revealed type is "builtins.int"
+
+validation_alias_field_definitions = {'x': (int, Field(..., validation_alias='external_x'))}
+ValidationAliasModel = create_model('ValidationAliasModel', **validation_alias_field_definitions)
+
+ValidationAliasModel(external_x=1)
+ValidationAliasModel(x=1)
+# MYPY: error: Unexpected keyword argument "x" for "ValidationAliasModel"  [call-arg]
 
 stale_field_definitions: Any = {'stale_parameter': (int, ...)}
 stale_field_definitions = get_fields()
